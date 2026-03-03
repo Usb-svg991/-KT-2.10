@@ -1,0 +1,86 @@
+abstract class FileSystemNode {
+  constructor(
+    public path: string,
+    public size: number = 0
+  ) {}
+
+  abstract getTotalSize(): number;
+
+  static fromJSON(json: any): FileSystemNode {
+    if (json.type === 'file') {
+      return new File(json.path, json.size || 0);
+    } else {
+      const dir = new Directory(json.path);
+      if (json.children) {
+        json.children.forEach((child: any) => {
+          dir.addChild(FileSystemNode.fromJSON(child));
+        });
+      }
+      return dir;
+    }
+  }
+}
+
+class File extends FileSystemNode {
+  getTotalSize(): number {
+    return this.size;
+  }
+}
+
+class Directory extends FileSystemNode {
+  private children: FileSystemNode[] = [];
+
+  addChild(node: FileSystemNode): void {
+    this.children.push(node);
+  }
+
+  getChildren(): FileSystemNode[] {
+    return [...this.children];
+  }
+
+  getTotalSize(): number {
+    let total = 0;
+    for (const child of this.children) {
+      total += child.getTotalSize();
+    }
+    return total;
+  }
+}
+
+const data = {
+  type: 'directory',
+  path: '/home',
+  children: [
+    { type: 'file', path: '/home/a.txt', size: 100 },
+    {
+      type: 'directory',
+      path: '/home/docs',
+      children: [
+        { type: 'file', path: '/home/docs/1.pdf', size: 200 },
+        { type: 'file', path: '/home/docs/2.pdf', size: 300 }
+      ]
+    },
+    { type: 'file', path: '/home/b.jpg', size: 400 }
+  ]
+};
+
+const root = FileSystemNode.fromJSON(data);
+console.log('Общий размер:', root.getTotalSize(), 'байт');
+
+function printStructure(node: FileSystemNode, level: number = 0) {
+  const indent = '  '.repeat(level);
+  console.log(`${indent}${node.path} (${node.getTotalSize()} байт)`);
+  
+  if (node instanceof Directory) {
+    node.getChildren().forEach(child => printStructure(child, level + 1));
+  }
+}
+
+console.log('\nСтруктура:');
+printStructure(root);
+
+console.log('\nПроверка типов:');
+console.log('root is Directory:', root instanceof Directory);
+const docs = (root as Directory).getChildren()[1];
+console.log('docs is Directory:', docs instanceof Directory);
+console.log('a.txt is File:', (root as Directory).getChildren()[0] instanceof File);
